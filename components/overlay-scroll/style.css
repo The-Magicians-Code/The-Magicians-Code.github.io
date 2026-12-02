@@ -86,6 +86,7 @@ html:has(.os[open]) { overflow: hidden; }
    Focusable so arrow keys / Space can scroll it (focus starts on the × outside it). */
 .os-scroll {
   height: 100%;
+  overflow-x: hidden; /* vertical scroll only: wide content is clipped, never slides the sheet sideways */
   overflow-y: auto;
   overscroll-behavior: contain;
 }
