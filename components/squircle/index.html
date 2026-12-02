@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squircle</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  :root { color-scheme: light; --surface: #ffffff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100svh;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    padding: 48px 16px;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+  figure { margin: 0; display: grid; justify-items: center; gap: 12px; }
+  figcaption { color: #6e6e73; }
+  .card { width: min(420px, calc(100vw - 32px)); aspect-ratio: 1; }
+  .icon { width: 120px; aspect-ratio: 1; --squircle-radius: 41px; --squircle-bg: linear-gradient(#5ac8fa, #007aff); }
+  .wide { width: min(560px, calc(100vw - 32px)); height: 160px; --squircle-radius: 48px; --squircle-bg: #1d1d1f; }
+</style>
+</head>
+<body>
+  <figure><div class="squircle card"></div><figcaption>Default · 73px</figcaption></figure>
+  <figure><div class="squircle icon"></div><figcaption>Icon · 41px, gradient fill</figcaption></figure>
+  <figure><div class="squircle wide"></div><figcaption>Wide · 48px, dark fill</figcaption></figure>
+</body>
+</html>

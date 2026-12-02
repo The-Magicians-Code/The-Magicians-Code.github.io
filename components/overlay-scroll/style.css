@@ -1,0 +1,185 @@
+/* Overlay scroll (desktop), Apple Music style: a sheet that slides up from the bottom. Inside,
+   a full-bleed photo drifts up and blurs as the sheet scrolls, while the content slides up over
+   it in a colour picked from the photo. The sheet is a native modal <dialog> and its own
+   scroller; script.js picks the colour, animates the close and adds the pull-to-zoom.
+
+   Markup:
+     <button commandfor="artist" command="show-modal">Open</button>
+     <dialog id="artist" class="os" aria-labelledby="artist-name">
+       <button class="os-close" commandfor="artist" command="close" aria-label="Close">
+         <svg …></svg>
+       </button>
+       <div class="os-scroll" tabindex="0">
+         <div class="os-hero"><img src="photo.jpeg" alt=""></div>
+         <div class="os-content"><h1 id="artist-name">…</h1>…</div>
+       </div>
+     </dialog>
+   The <dialog> is the frame (shape, colour, slide); .os-scroll inside it is the only part that
+   scrolls and bounces, so the × on the frame stays put.
+     <script type="module" src="script.js"></script>
+
+   Tune per instance:
+     --os-gap             page left visible above the sheet (32px)
+     --os-radius          sheet's top corner radius, squircle (48px)
+     --os-range           scroll distance over which the photo recedes (45svh)
+     --os-content-top     where the content starts over the photo (60svh)
+     --os-column          content column width (680px)
+     --os-photo-position  which part of the photo stays in frame (center)
+     --os-ink             heading/value text colour (#fff)
+   Set by script.js: --os-picked (the photo's dominant colour). Derived from it:
+     --os-bg              sheet background, lightness capped at 0.48 so white text reads
+     --os-ink-2           body-text tint of --os-bg, >= 4.5:1 on all test photos */
+.os {
+  --os-ink: #fff;
+  --os-gap: 32px;
+  --os-radius: 48px;
+  --os-range: 45svh;
+  --os-content-top: 60svh;
+  --os-column: 680px;
+  --os-photo-position: center;
+  --os-bleed: 48px; /* photo extends this far past every edge so the blur has no soft border */
+  --os-height: calc(100svh - var(--os-gap));
+  --os-bg: oklch(from var(--os-picked, #141414) min(l, 0.48) c h);
+  --os-ink-2: oklch(from var(--os-bg) 0.92 calc(c * 0.9) h);
+  --os-duration: 500ms;
+  --os-ease: cubic-bezier(0.32, 0.72, 0, 1); /* iOS sheet curve */
+
+  position: fixed;
+  inset: var(--os-gap) 0 0;
+  width: 100%;
+  max-width: none;
+  height: var(--os-height);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--os-radius) var(--os-radius) 0 0;
+  corner-shape: squircle;
+  overflow: clip; /* the frame doesn't scroll; it clips the scrolling layer to its corners */
+  background: var(--os-bg);
+  color: var(--os-ink);
+
+  /* Slide up on open (@starting-style), down on close (script sets data-closing first). */
+  translate: 0 0;
+  transition: translate var(--os-duration) var(--os-ease);
+}
+@starting-style { .os[open] { translate: 0 100%; } }
+.os[data-closing] { translate: 0 100%; }
+
+.os::backdrop {
+  background: rgb(0 0 0 / 0.35);
+  opacity: 1;
+  transition: opacity var(--os-duration) var(--os-ease);
+}
+@starting-style { .os[open]::backdrop { opacity: 0; } }
+.os[data-closing]::backdrop { opacity: 0; }
+
+/* The page behind doesn't scroll while the sheet is open. */
+html:has(.os[open]) { overflow: hidden; }
+
+/* The scrolling layer: fills the frame; the photo and text scroll (and bounce) inside it.
+   Focusable so arrow keys / Space can scroll it (focus starts on the × outside it). */
+.os-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.os-scroll:focus-visible { outline: 2px solid rgb(255 255 255 / 0.8); outline-offset: -4px; }
+
+/* Close button: frosted circle pinned to the frame's top-left, above the scrolling layer. */
+.os-close {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 0.2);
+  backdrop-filter: blur(12px) saturate(1.4);
+  cursor: pointer;
+  transition: scale 150ms ease, background-color 150ms ease;
+}
+.os-close:hover { background: rgb(255 255 255 / 0.28); }
+.os-close:active { scale: 0.92; }
+.os-close:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.os-close svg { width: 18px; height: 18px; }
+
+.os-hero {
+  position: sticky;
+  top: 0;
+  height: var(--os-height);
+  margin-bottom: calc(-1 * var(--os-height));
+  overflow: clip;
+  contain: layout paint;
+  transform-origin: 50% 0; /* pull-to-zoom grows the photo from its top centre */
+  animation: os-drift linear both;
+  animation-timeline: scroll(nearest);
+  animation-range: 0 var(--os-range);
+}
+
+.os-hero > img {
+  position: absolute;
+  top: calc(-1 * var(--os-bleed));
+  left: calc(-1 * var(--os-bleed));
+  width: calc(100% + 2 * var(--os-bleed));
+  height: calc(100% + 2 * var(--os-bleed));
+  object-fit: cover;
+  object-position: var(--os-photo-position);
+  animation: os-blur linear both;
+  animation-timeline: scroll(nearest);
+  animation-range: 0 var(--os-range);
+}
+
+/* Blur band: the bottom of the photo blurs progressively before the content colour takes over.
+   It belongs to the photo (moves with it), so nothing stretches. */
+.os-hero::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--os-content-top) - 18svh) 0 0;
+  backdrop-filter: blur(28px) saturate(1.1);
+  mask: linear-gradient(transparent, #000 55%);
+}
+
+/* Photo drifts up at 0.4x scroll. */
+@keyframes os-drift {
+  to { translate: 0 calc(var(--os-range) * -0.4); }
+}
+
+@keyframes os-blur {
+  46.4% { filter: blur(0); }
+  87%   { filter: blur(34px); }
+  100%  { filter: blur(34px); }
+}
+
+.os-content {
+  position: relative;
+  padding: var(--os-content-top) 24px 120px;
+  background: linear-gradient(
+    transparent calc(var(--os-content-top) - 10svh),
+    var(--os-bg) calc(var(--os-content-top) + 25svh)
+  );
+  /* The bottom bounce pulls the content up and would reveal the photo behind it. A solid copy of
+     the content one screen lower extends its colour into that gap; shadows don't add scroll room. */
+  box-shadow: 0 100svh 0 var(--os-bg);
+}
+
+.os-content > * {
+  max-width: var(--os-column);
+  margin-inline: auto;
+}
+
+.os-content p { color: var(--os-ink-2); }
+
+/* Reduced motion: no slide, drift or blur; the sheet and backdrop fade quickly instead. */
+@media (prefers-reduced-motion: reduce) {
+  .os { --os-duration: 200ms; translate: none; opacity: 1; transition: opacity var(--os-duration) ease; }
+  @starting-style { .os[open] { translate: none; opacity: 0; } }
+  .os[data-closing] { translate: none; opacity: 0; }
+  .os-hero, .os-hero > img { animation: none; }
+}

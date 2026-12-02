@@ -1,0 +1,9 @@
+/* Squircle: Apple-style continuous corners via native corner-shape.
+   Size it where it's used. Tune per instance with:
+     --squircle-radius  how far the curve reaches along each edge (default 73px)
+     --squircle-bg      fill (default: the page's --surface token) */
+.squircle {
+  border-radius: var(--squircle-radius, 73px);
+  corner-shape: squircle;
+  background: var(--squircle-bg, var(--surface));
+}
