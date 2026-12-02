@@ -1,7 +1,7 @@
 /* Overlay scroll (desktop), Apple Music style: a sheet that slides up from the bottom. Inside,
    a full-bleed photo drifts up and blurs as the sheet scrolls, while the content slides up over
    it in a colour picked from the photo. The sheet is a native modal <dialog> and its own
-   scroller; script.js picks the colour, animates the close and adds the pull-to-zoom.
+   scroller; script.js picks the colour and animates the open and close.
 
    Markup:
      <button commandfor="artist" command="show-modal">Open</button>
@@ -66,6 +66,11 @@
 @starting-style { .os[open] { translate: 0 100%; } }
 .os[data-closing] { translate: 0 100%; }
 
+/* Uninterruptible: while sliding in or out (set by script.js) the sheet ignores clicks, and its
+   scrolling layer can't be scrolled by wheel, touch or keys. */
+.os:is([data-opening], [data-closing]) { pointer-events: none; }
+.os:is([data-opening], [data-closing]) .os-scroll { overflow: hidden; }
+
 .os::backdrop {
   background: rgb(0 0 0 / 0.35);
   opacity: 1;
@@ -117,7 +122,6 @@ html:has(.os[open]) { overflow: hidden; }
   margin-bottom: calc(-1 * var(--os-height));
   overflow: clip;
   contain: layout paint;
-  transform-origin: 50% 0; /* pull-to-zoom grows the photo from its top centre */
   animation: os-drift linear both;
   animation-timeline: scroll(nearest);
   animation-range: 0 var(--os-range);

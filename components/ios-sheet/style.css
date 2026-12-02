@@ -1,0 +1,199 @@
+/* iOS card sheet, full height only (one large detent). A native modal <dialog> that slides up
+   over the page; the page behind recedes (shrinks, rounds) like in iOS. Drag the card down to
+   dismiss: the dialog itself is a transparent full-viewport scroll-snap container with two snap
+   points, the card and an empty spacer, so the drag is native scrolling (rubber-band, momentum,
+   snap). The card holds its own scroller; pulling down at its top chains to the dialog, which
+   drags the sheet. script.js closes the dialog once the spacer is reached and drives the
+   --ios-sheet-drag variable (0 open, 1 dismissed) that the page shrink and dim follow.
+
+   Markup:
+     <button commandfor="sheet" command="show-modal">Open</button>
+     <dialog id="sheet" class="ios-sheet" aria-labelledby="sheet-title">
+       <div class="ios-sheet-spacer"></div>
+       <div class="ios-sheet-card">
+         <span class="ios-sheet-grabber" aria-hidden="true"></span>
+         <button class="ios-sheet-close" commandfor="sheet" command="close" aria-label="Close">
+           <svg …></svg>
+         </button>
+         <div class="ios-sheet-scroll" tabindex="0">
+           <h2 id="sheet-title">…</h2> …content…
+         </div>
+       </div>
+     </dialog>
+   Keep that order: the empty spacer first (the "dismissed" position, top of the scroll), the card
+   last. The dialog opens scrolled to its end, which is the card.
+     <script type="module" src="script.js"></script>
+   The page's <html> and <body> need no markup, but the page should have an explicit body
+   background (the html behind it turns black while the sheet is open).
+
+   Tune (set on :root; the page needs them too):
+     --ios-sheet-gap         card top, from the viewport top (safe area or 12px, + 10px)
+     --ios-sheet-overlap     how far the card overlaps the receded page (10px)
+     --ios-sheet-radius      card's top corner radius, squircle (38px)
+     --ios-sheet-bg          card background (#fff)
+     --ios-sheet-duration    open / close slide (500ms)
+     --ios-sheet-ease        iOS sheet curve, cubic-bezier(0.32, 0.72, 0, 1)
+     --ios-sheet-page-scale  scale of the page behind (0.93)
+     --ios-sheet-page-radius corner radius of the page behind (12px) */
+:root {
+  --ios-sheet-gap: calc(max(env(safe-area-inset-top), 12px) + 10px);
+  --ios-sheet-overlap: 10px;
+  --ios-sheet-radius: 38px;
+  --ios-sheet-bg: #fff;
+  --ios-sheet-duration: 500ms;
+  --ios-sheet-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ios-sheet-page-scale: 0.93;
+  --ios-sheet-page-radius: 12px;
+  --ios-sheet-page-top: calc(var(--ios-sheet-gap) - var(--ios-sheet-overlap)); /* receded page's top edge */
+}
+
+html { background: #000; }
+
+/* ── The sheet: transparent full-viewport scroller ─────────────────────────────────────────── */
+.ios-sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+
+  /* Slide up on open (@starting-style), down on close (script sets data-closing first). The
+     slide is on the dialog, not the card: a transformed card would stretch the dialog's scroll
+     range and move its snap points mid-slide. */
+  translate: 0 0;
+  transition: translate var(--ios-sheet-duration) var(--ios-sheet-ease);
+}
+@starting-style { .ios-sheet[open] { translate: 0 100%; } }
+.ios-sheet[data-closing] { translate: 0 100%; }
+
+/* display only when open, or the closed dialog would show */
+.ios-sheet[open] { display: flex; flex-direction: column; }
+.ios-sheet::backdrop { background: transparent; } /* html::after below does the dimming */
+
+/* Uninterruptible while sliding in or out (set by script.js). */
+.ios-sheet:is([data-opening], [data-closing]) { pointer-events: none; overflow: hidden; }
+
+/* Dim over the page, under the sheet: html::after, fixed. Fades with the open/close (opacity),
+   follows the drag (alpha). (Not inside the dialog: it would slide with it.) */
+html::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: rgb(0 0 0 / calc(0.4 * (1 - var(--ios-sheet-drag, 0))));
+  opacity: 0;
+  transition: opacity var(--ios-sheet-duration) var(--ios-sheet-ease);
+}
+html:has(.ios-sheet[open]:not([data-closing]))::after { opacity: 1; }
+html:is([data-ios-sheet-dragging], [data-ios-sheet-instant])::after { transition: none; }
+
+/* The two snap targets. Card: its bottom is the end of the scroll. Spacer: empty screen = dismissed. */
+.ios-sheet-card {
+  position: relative;
+  flex: none;
+  height: calc(100svh - var(--ios-sheet-gap));
+  scroll-snap-align: end;
+  scroll-snap-stop: always;
+  border-radius: var(--ios-sheet-radius) var(--ios-sheet-radius) 0 0;
+  corner-shape: squircle;
+  overflow: clip;
+  background: var(--ios-sheet-bg);
+  box-shadow: 0 -2px 24px rgb(0 0 0 / 0.18);
+}
+
+.ios-sheet-spacer { flex: none; height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; }
+
+/* Content scroller. Overscroll chains (auto, not contain): pulling down at its top drags the sheet. */
+.ios-sheet-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  padding: 56px 24px max(env(safe-area-inset-bottom), 24px);
+}
+.ios-sheet-scroll:focus-visible { outline: 2px solid rgb(0 122 255 / 0.6); outline-offset: -4px; }
+.ios-sheet-scroll > :first-child { margin-top: 0; }
+
+.ios-sheet-grabber {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 2;
+  width: 36px;
+  height: 5px;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.2);
+  pointer-events: none;
+}
+
+.ios-sheet-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: rgb(60 60 67 / 0.6);
+  background: rgb(120 120 128 / 0.16);
+  cursor: pointer;
+  transition: scale 150ms ease, background-color 150ms ease;
+}
+.ios-sheet-close:hover { background: rgb(120 120 128 / 0.24); }
+.ios-sheet-close:active { scale: 0.92; }
+.ios-sheet-close:focus-visible { outline: 2px solid rgb(0 122 255 / 0.8); outline-offset: 2px; }
+.ios-sheet-close svg { width: 13px; height: 13px; }
+
+/* ── The page behind recedes ───────────────────────────────────────────────────────────────── */
+/* Page doesn't scroll while the sheet is open; script.js writes --ios-sheet-page-y (its scroll
+   offset) on <html> so the shrink pivots on the top of the visible part, and clip-path (not
+   border-radius: the body is taller than the screen) rounds the corners of that part. */
+html:has(.ios-sheet[open]) { overflow: hidden; }
+
+body {
+  transform-origin: 50% var(--ios-sheet-page-y, 0px);
+  clip-path: inset(0 0 0 0 round 0px);
+  transition:
+    scale var(--ios-sheet-duration) var(--ios-sheet-ease),
+    translate var(--ios-sheet-duration) var(--ios-sheet-ease),
+    clip-path var(--ios-sheet-duration) var(--ios-sheet-ease);
+}
+html:has(.ios-sheet[open]:not([data-closing])) body {
+  scale: var(--ios-sheet-page-scale);
+  translate: 0 var(--ios-sheet-page-top);
+  clip-path: inset(
+    var(--ios-sheet-page-y, 0px) 0
+    calc(100% - var(--ios-sheet-page-y, 0px) - 100svh) 0
+    round calc(var(--ios-sheet-page-radius) * (1 - var(--ios-sheet-drag, 0))));
+  /* Drag: undo the shrink in proportion (transform composes with scale/translate, and isn't
+     transitioned, so it never fights the open/close slide). */
+  transform:
+    translateY(calc(var(--ios-sheet-drag, 0) * var(--ios-sheet-page-top) / var(--ios-sheet-page-scale) * -1))
+    scale(calc(1 + var(--ios-sheet-drag, 0) * (1 / var(--ios-sheet-page-scale) - 1)));
+}
+/* While dragging, or when a drag dismisses the sheet, the page follows the finger with no easing. */
+html:is([data-ios-sheet-dragging], [data-ios-sheet-instant]) body { transition: none; }
+
+/* ── Reduced motion: no slide, no page shrink; sheet and dim fade ─────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  :root { --ios-sheet-page-scale: 1; --ios-sheet-page-top: 0px; --ios-sheet-page-radius: 0px; }
+  .ios-sheet { translate: none; opacity: 1; transition: opacity 200ms linear; }
+  @starting-style { .ios-sheet[open] { translate: none; opacity: 0; } }
+  .ios-sheet[data-closing] { translate: none; opacity: 0; }
+  html::after { transition-duration: 200ms; transition-timing-function: linear; }
+  body { transition: none; }
+}

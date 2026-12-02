@@ -15,18 +15,46 @@
   }
   h1 { font-size: 56px; line-height: 1.05; letter-spacing: -0.02em; margin-top: 0; }
   .open { font: inherit; padding: 12px 20px; border: 0; border-radius: 999px; background: #1d1d1f; color: #fff; cursor: pointer; }
+
+  /* Debug: animation-speed slider. One on the page (sheet closed), one on the sheet (sheet open,
+     since the modal makes the page inert); both drive the same value. */
+  .speed {
+    display: flex; align-items: center; gap: 10px;
+    font: 13px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .speed input { width: 140px; margin: 0; }
+  .speed output { min-width: 3.5em; text-align: end; }
+  .page-tools { display: grid; justify-items: center; gap: 16px; }
+  .os .speed {
+    position: absolute; top: 16px; right: 16px; z-index: 2;
+    padding: 10px 14px; border-radius: 999px; color: #fff;
+    background: rgb(255 255 255 / 0.2); backdrop-filter: blur(12px) saturate(1.4);
+  }
 </style>
 </head>
 <body>
   <!-- The sheet opens on load for tuning; the button reopens it after closing. -->
-  <button class="open" commandfor="sheet" command="show-modal">Open sheet</button>
+  <div class="page-tools">
+    <button class="open" commandfor="sheet" command="show-modal">Open sheet</button>
+    <label class="speed">Speed <input type="range" min="0.1" max="1" step="0.05" value="1"><output>1.00×</output></label>
+  </div>
 
   <dialog id="sheet" class="os" aria-labelledby="sheet-name" style="--os-photo-position: center 25%">
     <button class="os-close" commandfor="sheet" command="close" aria-label="Close">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
+    <label class="speed">Speed <input type="range" min="0.1" max="1" step="0.05" value="1"><output>1.00×</output></label>
     <div class="os-scroll" tabindex="0">
-      <div class="os-hero"><img src="photo.jpeg" alt=""></div>
+      <!-- Responsive photo: same image at several widths (proportions kept); the browser picks the
+           smallest that's sharp for this window and screen density. sizes = the photo's drawn width:
+           sheet width + 2 × 48px bleed, or wider on tall windows where object-fit: cover fills by
+           height (3:4 photo; height = 100vh − 32px gap + 96px bleed). -->
+      <div class="os-hero"><img
+        src="photo-1280.jpeg"
+        srcset="photo-640.jpeg 640w, photo-960.jpeg 960w, photo-1280.jpeg 1280w, photo-1600.jpeg 1600w, photo.jpeg 2560w"
+        sizes="max(calc(100vw + 96px), calc(75vh + 48px))"
+        alt=""></div>
       <div class="os-content">
         <h1 id="sheet-name">Olivia Dean</h1>
         <h2>About</h2>
@@ -39,6 +67,27 @@
       </div>
     </div>
   </dialog>
-  <script type="module">document.getElementById('sheet').showModal();</script>
+  <script type="module">
+    // Debug: speed 0.1–1 scales the open/close duration (--os-duration = base / speed), so 0.1
+    // plays the slide 10× slower. Scroll-driven parts (drift, blur) follow the scroll, not time.
+    // The value is remembered across reloads, so the on-load open also plays at that speed.
+    const sheet = document.getElementById('sheet');
+    const base = parseFloat(getComputedStyle(sheet).getPropertyValue('--os-duration')) || 500;
+    const inputs = document.querySelectorAll('.speed input');
+    const setSpeed = (v) => {
+      v = Math.min(1, Math.max(0.1, Number(v) || 1));
+      sheet.style.setProperty('--os-duration', `${Math.round(base / v)}ms`);
+      for (const input of inputs) {
+        input.value = v;
+        input.nextElementSibling.value = `${v.toFixed(2)}×`;
+      }
+      try { localStorage.setItem('os-speed', v); } catch {}
+    };
+    for (const input of inputs) input.addEventListener('input', () => setSpeed(input.value));
+    let saved = null;
+    try { saved = localStorage.getItem('os-speed'); } catch {}
+    setSpeed(saved ?? 1);
+    sheet.showModal();
+  </script>
 </body>
 </html>
