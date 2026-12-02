@@ -137,6 +137,7 @@ html:has(.os[open]) { overflow: hidden; }
   height: calc(100% + 2 * var(--os-bleed));
   object-fit: cover;
   object-position: var(--os-photo-position);
+  transform-origin: 50% var(--os-bleed); /* top edge of the visible frame: overscroll zoom grows downward */
   animation: os-blur linear both;
   animation-timeline: scroll(nearest);
   animation-range: 0 var(--os-range);

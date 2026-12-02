@@ -68,6 +68,19 @@ for (const sheet of sheets) {
     });
   };
 
+  // Stretchy hero: WebKit rubber-bands this scroller, so scrollTop goes negative while you pull past
+  // the top, and everything inside (including the sticky hero frame) rides down with the bounce.
+  // Cancel that shift on the frame so it stays pinned to the sheet's top (no background bar), and
+  // scale the photo up from its top edge by the pull distance. The bounce-back brings scrollTop
+  // (and both transforms) home on release. `transform` composes with the drift's `translate`.
+  if (hero && img) {
+    scroller.addEventListener('scroll', () => {
+      const pull = Math.max(0, -scroller.scrollTop);
+      hero.style.transform = pull ? `translateY(${-pull}px)` : '';
+      img.style.transform = pull ? `scale(${1 + pull / scroller.clientHeight})` : '';
+    }, { passive: true });
+  }
+
   // showModal() focuses the first control (the ×), which can draw its focus ring on open. Park
   // focus on the dialog itself, ring-free; Tab still reaches the × and Esc still closes.
   sheet.tabIndex = -1;
