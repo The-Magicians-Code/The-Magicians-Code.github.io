@@ -68,6 +68,10 @@ for (const sheet of sheets) {
     });
   };
 
+  // showModal() focuses the first control (the ×), which can draw its focus ring on open. Park
+  // focus on the dialog itself, ring-free; Tab still reaches the × and Esc still closes.
+  sheet.tabIndex = -1;
+
   sheet.addEventListener('beforetoggle', (e) => {
     if (e.newState !== 'open') { sheet.removeAttribute('data-opening'); return; }
     sheet.setAttribute('data-opening', '');
@@ -77,6 +81,7 @@ for (const sheet of sheets) {
     // display: none (it still is during beforetoggle).
     requestAnimationFrame(() => {
       scroller.scrollTop = 0;
+      sheet.focus({ focusVisible: false });
       transitionsDone().then(() => sheet.removeAttribute('data-opening'));
     });
   });

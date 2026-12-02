@@ -46,15 +46,9 @@
     </button>
     <label class="speed">Speed <input type="range" min="0.1" max="1" step="0.05" value="1"><output>1.00×</output></label>
     <div class="os-scroll" tabindex="0">
-      <!-- Responsive photo: same image at several widths (proportions kept); the browser picks the
-           smallest that's sharp for this window and screen density. sizes = the photo's drawn width:
-           sheet width + 2 × 48px bleed, or wider on tall windows where object-fit: cover fills by
-           height (3:4 photo; height = 100vh − 32px gap + 96px bleed). -->
-      <div class="os-hero"><img
-        src="photo-1280.jpeg"
-        srcset="photo-640.jpeg 640w, photo-960.jpeg 960w, photo-1280.jpeg 1280w, photo-1600.jpeg 1600w, photo.jpeg 2560w"
-        sizes="max(calc(100vw + 96px), calc(75vh + 48px))"
-        alt=""></div>
+      <!-- Placeholder photo (single 480×638 file). To restore responsive loading, add photo-640/960/
+           1280/1600.jpeg and a srcset with sizes="max(calc(100vw + 96px), calc(75vh + 48px))". -->
+      <div class="os-hero"><img src="photo.jpeg" alt=""></div>
       <div class="os-content">
         <h1 id="sheet-name">Olivia Dean</h1>
         <h2>About</h2>

@@ -89,6 +89,7 @@ html:has(.os[open]) { overflow: hidden; }
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.os:focus, .os:focus-visible { outline: none; }
 .os-scroll:focus-visible { outline: 2px solid rgb(255 255 255 / 0.8); outline-offset: -4px; }
 
 /* Close button: frosted circle pinned to the frame's top-left, above the scrolling layer. */
